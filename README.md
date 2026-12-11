@@ -278,7 +278,7 @@ memory:
 | Backend | What it is |
 |---|---|
 | `atlas` *(default)* | The built-in store described above — an LLM extracts durable facts into `agent_facts`, embedded and recalled semantically. You own the extraction and the schema. |
-| `engine` | The **Atlas Agent Engine** memory service, via the `agent-engine-sdk-memory` SDK ([docs](https://www.mongodb.com/docs/agentengine/add-features/memory-only/)). The framework records each turn and asks the service for relevant context; extraction and storage are handled server-side. |
+| `engine` | The **Atlas Agent Engine** memory service, via the `agent-engine-sdk-memory` SDK ([docs](https://www.mongodb.com/docs/agentengine/add-features/memory-only/)). The framework records each turn and asks the service for relevant context; extraction and storage are handled server-side, with extraction on Amazon Bedrock (Claude Haiku 4.5 through Bedrock's Anthropic-compatible endpoint). |
 
 Switching is config-only: change `backend`, re-run `./deploy.sh`, and no Python
 changes. On this branch all four shipped agents set `backend: engine`; omitting
@@ -294,9 +294,8 @@ variables), loaded into `AGENT_ENGINE_CLIENT_ID` / `AGENT_ENGINE_CLIENT_SECRET`
 when the runtime starts, and an
 `engine` agent raises on its first turn if they are missing.
 
-The same service account does two jobs. At build time it mints a token so the
-image can install the SDK from the private package registry. At run time
-`platform_memory` repeats that `client_credentials` exchange against
+The SDK is installed from PyPI at a pinned version, so the service account is
+used at run time only: `platform_memory` performs a `client_credentials` exchange against
 `https://agentengine.mongodb.com/api/v1/oauth/token` and hands the resulting
 **access token** to the SDK as `service_account_token`, which sends it as
 `Authorization: Bearer …`. The client id is

@@ -81,14 +81,15 @@ voyage_embed_model = "voyage-4"
 # its first turn if they are unset. Magenta-era OAuth clients do not carry over —
 # create a fresh service account.
 #
-# The client id and secret do two jobs. At build time they mint a token so the
-# image can install the `agent-engine-sdk-memory` SDK, which is served from the
-# Atlas Agent Engine's private registry rather than PyPI. At run time the client
-# id is itself the credential the SDK authenticates with. Both are secrets — this
-# file is gitignored, so keep them here rather than committing them elsewhere.
+# The runtimes exchange the client id and secret for a short-lived token that
+# authenticates the Memory SDK (installed from PyPI; no credential reaches the
+# image build). Both are secrets — this file is gitignored, so keep them here
+# rather than committing them elsewhere.
 #
-# Leave the id and secret empty and the SDK is never installed, which is fine for
-# an atlas-only workshop.
+# Background extraction runs on Amazon Bedrock (Claude Haiku 4.5), configured in
+# agent/project-config.yaml.
+#
+# Leave the id and secret empty for an atlas-only workshop.
 #
 # agent_engine_client_id      = "REPLACE_ME"
 # agent_engine_client_secret  = "REPLACE_ME"

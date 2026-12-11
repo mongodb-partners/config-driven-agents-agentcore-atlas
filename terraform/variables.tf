@@ -243,22 +243,19 @@ variable "agentic_memory_project_id" {
 
 variable "agent_engine_client_id" {
   description = <<-EOT
-    Atlas Agent Engine service-account client id. It does double duty:
-
-      · build time — the agent Dockerfile exchanges it (with
-        agent_engine_client_secret) for a short-lived token and installs
-        `agent-engine-sdk-memory` from the private package registry.
-      · run time   — the runtimes repeat that exchange to authenticate the
-        Memory SDK itself. Both values are stored in the app-credentials secret
-        and loaded into AGENT_ENGINE_CLIENT_ID / AGENT_ENGINE_CLIENT_SECRET at
-        runtime startup — never set as runtime environment variables.
+    Atlas Agent Engine service-account client id. The runtimes exchange it
+    (with agent_engine_client_secret) for a short-lived token that
+    authenticates the Memory SDK. Both values are stored in the app-credentials
+    secret and loaded into AGENT_ENGINE_CLIENT_ID / AGENT_ENGINE_CLIENT_SECRET at
+    runtime startup, never set as runtime environment variables. The SDK itself
+    is installed from PyPI, so no credential reaches the image build.
 
     Create the service account with
-    `agentengine service-account create ... --role PROJECT_OWNER`; Magenta-era
-    OAuth clients are not carried over. So it is a secret, not just an
-    identifier. Leave it and agent_engine_client_secret empty and the SDK is
-    never installed — `memory.backend: atlas` agents are unaffected, and an
-    `engine` agent fails on its first turn.
+    `agentengine service-account create ... --role PROJECT_OWNER
+    --enable-atlas-pairing`; Magenta-era OAuth clients are not carried over.
+    It is a secret, not just an identifier. Leave it and
+    agent_engine_client_secret empty and `memory.backend: atlas` agents are
+    unaffected, while an `engine` agent fails on its first turn.
   EOT
   type        = string
   sensitive   = true
@@ -268,8 +265,7 @@ variable "agent_engine_client_id" {
 variable "agent_engine_client_secret" {
   description = <<-EOT
     Service-account client secret paired with agent_engine_client_id. Shown once
-    at creation. Reaches the build as a BuildKit secret, so it is never written
-    into an image layer or its history.
+    at creation. Used only at run time, from the app-credentials secret.
   EOT
   type        = string
   sensitive   = true

@@ -144,7 +144,9 @@ agentengine auth login --project-id <project-id>
 # 2. Set the project's secrets
 agentengine secret set MONGODB_URI --value "<atlas-connection-string>" --project-id <project-id>
 agentengine secret set VOYAGE_API_KEY --value "<voyage-key>" --project-id <project-id>
-agentengine secret set ANTHROPIC_API_KEY --value "<llm-key>" --project-id <project-id>
+# LLM_API_KEY: a Bedrock API key for background extraction (Claude Haiku 4.5).
+# Run with the deploy's AWS credentials; it mints the key and uploads it.
+./scripts/bedrock-extraction-key.sh --project-id <project-id>
 
 # 3. Upload the memory config and provision the memory server
 agentengine memory configure agent/
@@ -163,14 +165,14 @@ agentic_memory_project_id   = "<your-project-id>"
 # agentic_memory_base_url = "…"   # only for a self-hosted / non-prod backend
 ```
 
-The client id and secret are used twice. At **build time** they mint an access
-token so the image can install the `agent-engine-sdk-memory` SDK, which is served
-from the Atlas Agent Engine's private package registry
-(`https://agentengine.mongodb.com/api/v1/packages/python/simple`) rather than
-PyPI. At **run time** the agent repeats that exchange against
-`https://agentengine.mongodb.com/api/v1/oauth/token` and hands the resulting
-access token to the Memory SDK. Treat both as secrets and keep them out of
-version control.
+The client id and secret are used at **run time** only: the agent exchanges them
+at `https://agentengine.mongodb.com/api/v1/oauth/token` for an access token and
+hands it to the Memory SDK, which is installed from PyPI. Treat both as secrets
+and keep them out of version control.
+
+The Bedrock key expires after 30 days (`KEY_DAYS` overrides it), and extraction
+stops when it does. Rotate it by running the script again, then
+`agentengine secret sync --project-id <project-id> --project-scope`.
 
 An `engine` agent raises on its first turn if these are unset, so configure them
 before deploying one.

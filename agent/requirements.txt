@@ -15,7 +15,5 @@ PyYAML>=6.0
 # logs land in CloudWatch / X-Ray without any exporter code of ours.
 aws-opentelemetry-distro>=0.10.0
 # NOT listed here: agent-engine-sdk-memory, the SDK behind the optional `engine`
-# long-term memory backend. It is not on PyPI — it is served from the Atlas Agent
-# Engine's private registry, which needs a short-lived access token minted from a
-# service account. The Dockerfile mints that token and installs it; see the RUN
-# block there.
+# long-term memory backend. The Dockerfile installs it from PyPI at the version
+# the Atlas Agent Engine docs pin, in its own RUN step after the hashed lock.
