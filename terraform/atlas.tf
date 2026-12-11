@@ -20,10 +20,16 @@ locals {
   # sensitivity and cannot be output or printed.
   byo_atlas   = nonsensitive(var.mongodb_uri != "")
   atlas_count = local.byo_atlas ? 0 : 1
+
+  # An existing Atlas project (var.atlas_project_id) is used as-is: Terraform adds
+  # the cluster, users and access-list entry to it but does not create or delete
+  # the project itself.
+  use_existing_project = var.atlas_project_id != ""
+  atlas_project_id     = local.use_existing_project ? var.atlas_project_id : try(mongodbatlas_project.this[0].id, "")
 }
 
 resource "mongodbatlas_project" "this" {
-  count = local.atlas_count
+  count = local.use_existing_project ? 0 : local.atlas_count
 
   name   = var.project_name
   org_id = var.atlas_org_id
@@ -42,7 +48,7 @@ resource "random_password" "atlas_seed_user" {
 resource "mongodbatlas_advanced_cluster" "this" {
   count = local.atlas_count
 
-  project_id     = mongodbatlas_project.this[0].id
+  project_id     = local.atlas_project_id
   name           = local.name_dns # Atlas cluster names forbid underscores
   cluster_type   = "REPLICASET"
   backup_enabled = false
@@ -74,7 +80,7 @@ resource "mongodbatlas_advanced_cluster" "this" {
 resource "mongodbatlas_database_user" "agent" {
   count = local.atlas_count
 
-  project_id         = mongodbatlas_project.this[0].id
+  project_id         = local.atlas_project_id
   username           = "${var.project_name}-agent"
   password           = random_password.atlas_user.result
   auth_database_name = "admin"
@@ -90,7 +96,7 @@ resource "mongodbatlas_database_user" "agent" {
 resource "mongodbatlas_database_user" "seed" {
   count = local.atlas_count
 
-  project_id         = mongodbatlas_project.this[0].id
+  project_id         = local.atlas_project_id
   username           = "${var.project_name}-seed"
   password           = random_password.atlas_seed_user.result
   auth_database_name = "admin"
@@ -106,7 +112,7 @@ resource "mongodbatlas_database_user" "seed" {
 resource "mongodbatlas_project_ip_access_list" "public" {
   count = local.atlas_count
 
-  project_id = mongodbatlas_project.this[0].id
+  project_id = local.atlas_project_id
   cidr_block = "0.0.0.0/0"
   comment    = "Workshop: AgentCore runtimes and EC2 reach Atlas over public internet"
 }

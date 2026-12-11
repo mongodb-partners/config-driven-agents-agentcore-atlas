@@ -66,8 +66,8 @@ variable "mongodb_uri" {
   }
 
   validation {
-    condition     = var.mongodb_uri != "" || (var.atlas_org_id != "" && var.atlas_public_key != "" && var.atlas_private_key != "")
-    error_message = "Without mongodb_uri, Terraform creates the cluster and needs atlas_org_id, atlas_public_key, and atlas_private_key. Set those, or set mongodb_uri to use a cluster you already have."
+    condition     = var.mongodb_uri != "" || ((var.atlas_org_id != "" || var.atlas_project_id != "") && var.atlas_public_key != "" && var.atlas_private_key != "")
+    error_message = "Without mongodb_uri, Terraform creates the cluster and needs atlas_org_id (or atlas_project_id for an existing project), atlas_public_key, and atlas_private_key. Set those, or set mongodb_uri to use a cluster you already have."
   }
 }
 
@@ -103,6 +103,12 @@ variable "atlas_private_key" {
 
 variable "atlas_org_id" {
   description = "Atlas organisation ID. A new project is created inside it. Not needed when mongodb_uri is set."
+  type        = string
+  default     = ""
+}
+
+variable "atlas_project_id" {
+  description = "Existing Atlas project ID (24 hex characters). When set, the cluster and database users are created inside it and no project is created or destroyed; atlas_org_id is then not needed. Not used when mongodb_uri is set."
   type        = string
   default     = ""
 }

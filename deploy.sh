@@ -98,7 +98,10 @@ if [ "$BYO_ATLAS" -eq 1 ]; then
   echo "    · room for 7 vector indexes — M0 allows 3"
   echo "  The seed upserts into '$MONGODB_DB'; it does not touch other databases."
 else
-  for v in atlas_org_id atlas_public_key atlas_private_key; do
+  # atlas_project_id (an existing project) stands in for atlas_org_id.
+  if [ -n "$(tfvar atlas_project_id)" ]; then ATLAS_KEYS="atlas_project_id atlas_public_key atlas_private_key"
+  else ATLAS_KEYS="atlas_org_id atlas_public_key atlas_private_key"; fi
+  for v in $ATLAS_KEYS; do
     if [ -z "$(tfvar $v)" ]; then
       red "$v is empty in $TF_DIR/terraform.tfvars."
       echo "  Terraform needs it to create the Atlas project and cluster."

@@ -10,6 +10,12 @@ atlas_org_id      = "REPLACE_ME"
 atlas_public_key  = "REPLACE_ME"
 atlas_private_key = "REPLACE_ME"
 
+# Option A, in a project you already have: set atlas_project_id instead of
+# atlas_org_id. Terraform adds the cluster, the two database users and the
+# access-list entry to that project, and `destroy` removes only those. The API
+# key then needs Project Owner on that project.
+# atlas_project_id = "REPLACE_ME"
+
 # Option B — you already have a cluster. Uncomment this, delete the three lines
 # above, and Terraform creates no Atlas resources at all: deploy drops to ~10
 # minutes and destroy leaves your cluster and its data alone.
