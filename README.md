@@ -480,7 +480,9 @@ run-local.sh       serve the UI from your laptop against the deployed stack
 ## Operating it
 
 ```bash
-# reach the box (needs the SSM plugin)
+# reach the box (needs the SSM plugin, and ssm:StartSession: a read-only role
+# is refused). The instance is replaced when its user_data changes, so take the
+# id from `terraform output` after each deploy rather than reusing an old one.
 aws ssm start-session --target <instance-id>
 
 sudo tail -f /var/log/riv-seed.log        # seeding and index builds
@@ -534,8 +536,8 @@ Deliberate, and marked `ponytail:` in the source where they are load-bearing.
 
 - **The UI has no authentication.** Cognito was explicitly out of scope. The security
   group is the only control: `deploy.sh` opens port 8501 to the deployer's IP/32,
-  `ui_allowed_cidr = ""` opens nothing (use the `ui_port_forward_command` output),
-  and `0.0.0.0/0` is rejected. Do not leave this stack running unattended.
+  `ui_allowed_cidr = ""` opens nothing and binds Streamlit to loopback (use the
+  `ui_port_forward_command` output), and `0.0.0.0/0` is rejected. Do not leave this stack running unattended.
 - **All traffic is over the public internet.** No VPC peering or PrivateLink, and
   the Atlas project accepts `0.0.0.0/0`. That is a simplification, not a
   pattern to copy into production.
