@@ -32,6 +32,39 @@ ctx: contextvars.ContextVar[dict] = contextvars.ContextVar("ctx", default={})
 #      owns every write (memory, traces), so an agent cannot corrupt its history.
 
 
+# Filters arrive as model-written JSON and go to MongoDB unchanged, so a
+# prompt-injected turn could otherwise reach server-side JavaScript ($where,
+# $function, $accumulator) or expression evaluation ($expr). Only plain
+# comparison and logical operators are accepted; anything else is refused before
+# MCP sees it.
+_ALLOWED_OPERATORS = frozenset({
+    "$eq", "$ne", "$gt", "$gte", "$lt", "$lte", "$in", "$nin", "$exists",
+    "$and", "$or",
+})
+
+
+def check_filter(value, depth: int = 0) -> str | None:
+    """Return why `value` is not an acceptable filter, or None if it is."""
+    if depth > 8:
+        return "filter is nested too deeply"
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            if not isinstance(key, str):
+                return "filter keys must be strings"
+            if key.startswith("$") and key not in _ALLOWED_OPERATORS:
+                return (f"operator '{key}' is not allowed; use exact matches or "
+                        f"{', '.join(sorted(_ALLOWED_OPERATORS))}")
+            reason = check_filter(inner, depth + 1)
+            if reason:
+                return reason
+    elif isinstance(value, list):
+        for item in value:
+            reason = check_filter(item, depth + 1)
+            if reason:
+                return reason
+    return None
+
+
 def build_tools(agent: agent_config.AgentDef) -> list:
     """Assemble the tool list for one agent from its config block."""
     allowed = set(agent.collections)
@@ -58,6 +91,10 @@ def build_tools(agent: agent_config.AgentDef) -> list:
             parsed = json.loads(filter) if filter else None
         except json.JSONDecodeError:
             return f"Error: filter is not valid JSON: {filter}"
+        if parsed is not None and not isinstance(parsed, dict):
+            return "Error: filter must be a JSON object."
+        if reason := check_filter(parsed):
+            return f"Error: {reason}."
 
         docs = mongo_mcp.vector_search(
             collection, query_text, limit=max(1, min(limit, 20)), filter=parsed,
@@ -127,6 +164,10 @@ def build_tools(agent: agent_config.AgentDef) -> list:
             parsed = json.loads(filter) if filter else {}
         except json.JSONDecodeError:
             return f"Error: filter is not valid JSON: {filter}"
+        if not isinstance(parsed, dict):
+            return "Error: filter must be a JSON object."
+        if reason := check_filter(parsed):
+            return f"Error: {reason}."
 
         docs = mongo_mcp.find(collection, parsed, limit=max(1, min(limit, 20)))
         if not docs:

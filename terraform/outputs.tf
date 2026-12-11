@@ -37,7 +37,7 @@ output "cloudwatch_log_groups" {
 output "atlas_cluster" {
   description = "Atlas cluster name and project. Browse the collections to see what the agents wrote."
   value = {
-    project  = local.byo_atlas ? "(your own, not managed here)" : mongodbatlas_project.this[0].name
+    project  = local.byo_atlas ? "(your own, not managed here)" : (local.use_existing_project ? var.atlas_project_id : mongodbatlas_project.this[0].name)
     cluster  = local.byo_atlas ? "(your own, not managed here)" : mongodbatlas_advanced_cluster.this[0].name
     tier     = local.byo_atlas ? "(your own, not managed here)" : var.atlas_cluster_tier
     database = var.mongodb_db

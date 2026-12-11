@@ -10,10 +10,14 @@ memory:
   short_term:
     embed_on_write: false
   extraction_llm:
-    provider: openai          # Bedrock is not a supported extraction provider
-    model: gpt-4o-mini                  # provider default
-    base_url: https://grove-gateway-prod.azure-api.net/grove-foundry-prod/openai/v1/
-    api_key_secret: LLM_API_KEY   # NAME of the env var in .env, never the key value
+    # Bedrock through its Anthropic Messages endpoint (anthropic-compatible).
+    # Bedrock is not a native extraction provider, and its OpenAI Chat Completions
+    # endpoint does not serve Claude, so Claude is reached this way instead.
+    provider: anthropic
+    model: us.anthropic.claude-haiku-4-5-20251001-v1:0
+    base_url: https://bedrock-runtime.us-east-1.amazonaws.com/anthropic
+    api_key_secret: LLM_API_KEY   # a Bedrock API key; NAME of the secret, never the value
+    auth_header: authorization    # Bedrock API keys go in Authorization: Bearer
   background_extraction:
     snapshot:
       max_messages: 20

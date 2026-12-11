@@ -278,7 +278,7 @@ memory:
 | Backend | What it is |
 |---|---|
 | `atlas` *(default)* | The built-in store described above — an LLM extracts durable facts into `agent_facts`, embedded and recalled semantically. You own the extraction and the schema. |
-| `engine` | The **Atlas Agent Engine** memory service, via the `agent-engine-sdk-memory` SDK ([docs](https://www.mongodb.com/docs/agentengine/add-features/memory-only/)). The framework records each turn and asks the service for relevant context; extraction and storage are handled server-side. |
+| `engine` | The **Atlas Agent Engine** memory service, via the `agent-engine-sdk-memory` SDK ([docs](https://www.mongodb.com/docs/agentengine/add-features/memory-only/)). The framework records each turn and asks the service for relevant context; extraction and storage are handled server-side, with extraction on Amazon Bedrock (Claude Haiku 4.5 through Bedrock's Anthropic-compatible endpoint). |
 
 Switching is config-only: change `backend`, re-run `./deploy.sh`, and no Python
 changes. On this branch all four shipped agents set `backend: engine`; omitting
@@ -294,9 +294,8 @@ variables), loaded into `AGENT_ENGINE_CLIENT_ID` / `AGENT_ENGINE_CLIENT_SECRET`
 when the runtime starts, and an
 `engine` agent raises on its first turn if they are missing.
 
-The same service account does two jobs. At build time it mints a token so the
-image can install the SDK from the private package registry. At run time
-`platform_memory` repeats that `client_credentials` exchange against
+The SDK is installed from PyPI at a pinned version, so the service account is
+used at run time only: `platform_memory` performs a `client_credentials` exchange against
 `https://agentengine.mongodb.com/api/v1/oauth/token` and hands the resulting
 **access token** to the SDK as `service_account_token`, which sends it as
 `Authorization: Bearer …`. The client id is
@@ -464,6 +463,7 @@ agent/             one container image for every agent
   test_embedding_modes.py  self-check that seed and search agree on the index field
   test_pricing.py    self-check for the cost arithmetic
   test_tool_trace.py self-check that a tool call is traced with its arguments
+  test_filter_guard.py self-check that tool filters refuse $where/$expr and other non-comparison operators
 mcp/               official mongodb-mcp-server, packaged for AgentCore Runtime
 seed/              data + embeddings + Atlas index creation (replaces a Bedrock KB)
 ui/
@@ -480,7 +480,9 @@ run-local.sh       serve the UI from your laptop against the deployed stack
 ## Operating it
 
 ```bash
-# reach the box (needs the SSM plugin)
+# reach the box (needs the SSM plugin, and ssm:StartSession: a read-only role
+# is refused). The instance is replaced when its user_data changes, so take the
+# id from `terraform output` after each deploy rather than reusing an old one.
 aws ssm start-session --target <instance-id>
 
 sudo tail -f /var/log/riv-seed.log        # seeding and index builds
@@ -534,8 +536,8 @@ Deliberate, and marked `ponytail:` in the source where they are load-bearing.
 
 - **The UI has no authentication.** Cognito was explicitly out of scope. The security
   group is the only control: `deploy.sh` opens port 8501 to the deployer's IP/32,
-  `ui_allowed_cidr = ""` opens nothing (use the `ui_port_forward_command` output),
-  and `0.0.0.0/0` is rejected. Do not leave this stack running unattended.
+  `ui_allowed_cidr = ""` opens nothing and binds Streamlit to loopback (use the
+  `ui_port_forward_command` output), and `0.0.0.0/0` is rejected. Do not leave this stack running unattended.
 - **All traffic is over the public internet.** No VPC peering or PrivateLink, and
   the Atlas project accepts `0.0.0.0/0`. That is a simplification, not a
   pattern to copy into production.

@@ -42,24 +42,10 @@ resource "aws_ecr_repository" "mcp" {
 }
 
 resource "null_resource" "build_agent" {
-  triggers = {
-    source_hash = local.agent_hash
-    # Adding, removing or rotating the client id changes what the image contains
-    # (the Agent Engine SDK) without touching a source file, so it has to force a
-    # rebuild on its own. Hashed because triggers are stored in plain text in the
-    # state file and the id is a credential.
-    agent_engine = sha256(var.agent_engine_client_id)
-  }
+  triggers = { source_hash = local.agent_hash }
 
   provisioner "local-exec" {
     working_dir = local.repo_root
-
-    # Environment, not argv: a secret on a command line is visible to any local
-    # `ps`. build-and-push.sh forwards these to buildx as --secret.
-    environment = {
-      AGENT_ENGINE_CLIENT_ID     = var.agent_engine_client_id
-      AGENT_ENGINE_CLIENT_SECRET = var.agent_engine_client_secret
-    }
 
     command = join(" ", [
       "./scripts/build-and-push.sh",

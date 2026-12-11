@@ -73,7 +73,7 @@ WorkingDirectory=/opt/riv/ui
 EnvironmentFile=/etc/riv-workshop.env
 ExecStart=/opt/riv/venv/bin/streamlit run app.py \
   --server.port 8501 \
-  --server.address 0.0.0.0 \
+  --server.address ${ui_bind_address} \
   --server.headless true \
   --browser.gatherUsageStats false
 Restart=always

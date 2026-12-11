@@ -161,6 +161,9 @@ resource "aws_instance" "ui" {
     app_secret_arn          = aws_secretsmanager_secret.app.arn
     embedding_mode          = var.embedding_mode
     voyage_embed_model      = var.voyage_embed_model
+    # No ui_allowed_cidr means SSM port forwarding only, which reaches the
+    # instance's loopback; Streamlit then listens on nothing else.
+    ui_bind_address = var.ui_allowed_cidr == "" ? "127.0.0.1" : "0.0.0.0"
   })
 
   tags = { Name = "${var.project_name}-ui" }

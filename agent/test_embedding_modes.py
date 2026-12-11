@@ -17,6 +17,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(REPO / "agent"), str(REPO / "seed")]
 
+# Another self-check may have stubbed `embeddings` into sys.modules when they run
+# in one pytest process. This one needs the real module.
+if not getattr(sys.modules.get("embeddings"), "__file__", None):
+    sys.modules.pop("embeddings", None)
+
 import embeddings  # noqa: E402
 import seed  # noqa: E402 — reads the same module object, so a reload reaches it
 

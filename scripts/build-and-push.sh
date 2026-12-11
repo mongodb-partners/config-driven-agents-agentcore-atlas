@@ -67,29 +67,11 @@ if ! docker buildx version >/dev/null 2>&1; then
   exit 1
 fi
 
-# Atlas Agent Engine memory credentials, when terraform passed them in. Both go
-# in as --secret, never --build-arg: build args are substituted into the image
-# history in plaintext, and the client id is a credential in its own right —
-# the runtimes also authenticate with it (via the app-credentials secret).
-#
-# The one build arg is a truncated hash of the id, which exists solely to give
-# the install layer a cache key. See agent/Dockerfile for why it has to.
-AGENT_ENGINE_ARGS=()
-if [ -n "${AGENT_ENGINE_CLIENT_ID:-}" ] && [ -n "${AGENT_ENGINE_CLIENT_SECRET:-}" ]; then
-  FINGERPRINT="$(printf '%s' "$AGENT_ENGINE_CLIENT_ID" | shasum -a 256 | cut -c1-16)"
-  AGENT_ENGINE_ARGS+=(--build-arg "AGENT_ENGINE_CREDS_FINGERPRINT=$FINGERPRINT")
-  AGENT_ENGINE_ARGS+=(--secret "id=agent_engine_client_id,env=AGENT_ENGINE_CLIENT_ID")
-  AGENT_ENGINE_ARGS+=(--secret "id=agent_engine_client_secret,env=AGENT_ENGINE_CLIENT_SECRET")
-fi
-
 echo "Building $(basename "$(dirname "$DOCKERFILE")") for linux/arm64 — this is the slow step on an x86 host."
 
-# The ${arr[@]+...} guard is for bash 3.2 (macOS default), where an empty array
-# expansion under `set -u` is an error.
 docker buildx build \
   --platform linux/arm64 \
   --provenance=false \
-  ${AGENT_ENGINE_ARGS[@]+"${AGENT_ENGINE_ARGS[@]}"} \
   -f "$DOCKERFILE" \
   -t "${REPO_URL}:${TAG}" \
   -t "${REPO_URL}:latest" \

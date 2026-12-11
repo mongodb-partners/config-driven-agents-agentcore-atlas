@@ -129,29 +129,59 @@ The `engine` backend uses the **Atlas Agent Engine** memory service
 If you ran this workshop before the rebrand: **Magenta-era OAuth clients do not
 carry over** — create a fresh service account as below.
 
-Prerequisites on the Atlas side: an Atlas Flex (minimum), M10+ (recommended)
-cluster whose IP access list allows the Atlas Agent Engine data plane — the
-memory service stores its data in this cluster.
+Prerequisites on the Atlas side:
 
-Provision with the `agentengine` CLI. The repo ships the memory configuration as
-`agent/project-config.yaml` — no scaffolding step needed:
+- An **M10+** cluster. The memory service creates its own Atlas Search and
+  Vector Search indexes, which free and shared tiers cannot hold.
+- A database user with **`readWriteAnyDatabase`** for the memory service, in
+  the `MONGODB_URI` secret below. Memory creates its own databases, so the
+  agents' `readWrite`-on-one-database user cannot be reused.
+- The Atlas Agent Engine's Atlas-access addresses on the project's IP access
+  list. MongoDB publishes them in the
+  [memory-only setup guide](https://www.mongodb.com/docs/agentengine/add-features/memory-only/);
+  copy them from there, since they can change. Without them memory never gets
+  past `blocked_on: orchestration_engine`, even when `0.0.0.0/0` is listed.
+
+Provision with the `agentengine` CLI (0.1.120 or later). The repo ships the
+memory configuration as `agent/project-config.yaml`, so there is no scaffolding
+step. Commands as of CLI 0.1.129:
 
 ```bash
-# 1. Register the project and select it
-agentengine project create "RIV Workshop Memory"      # prints the project id
-agentengine auth login --project-id <project-id>
+# 1. Sign in, then point a named context at the Atlas org and project that hold
+#    the cluster. The project is the Atlas project; memory-only needs no workspace.
+agentengine auth login
+agentengine context create riv-memory --org-id <atlas-org-id> --project-id <atlas-project-id>
 
-# 2. Set the project's secrets
-agentengine secret set MONGODB_URI --value "<atlas-connection-string>" --project-id <project-id>
-agentengine secret set VOYAGE_API_KEY --value "<voyage-key>" --project-id <project-id>
-agentengine secret set ANTHROPIC_API_KEY --value "<llm-key>" --project-id <project-id>
+# 2. Project secrets, read from stdin so they never appear in argv or history
+printf '%s' "$MEMORY_MONGODB_URI" | agentengine secret set MONGODB_URI    --context riv-memory --project-scope --stdin
+printf '%s' "$VOYAGE_API_KEY"     | agentengine secret set VOYAGE_API_KEY --context riv-memory --project-scope --stdin
+# LLM_API_KEY: a Bedrock API key for background extraction (Claude Haiku 4.5).
+# Run with the deploy's AWS credentials; it mints the key and uploads it.
+./scripts/bedrock-extraction-key.sh --context riv-memory
 
 # 3. Upload the memory config and provision the memory server
-agentengine memory configure agent/
-agentengine memory apply --wait
+agentengine memory configure ./agent/project-config.yaml --context riv-memory --yes
+agentengine memory apply --wait --context riv-memory
+agentengine memory status --context riv-memory      # wait for "state: ready"
 
-# 4. Create the service account — the client secret is shown only once
-agentengine service-account create memory-service --project-id <project-id> --role PROJECT_OWNER
+# 4. Service account for the runtimes. The client secret is shown only once.
+agentengine service-account create riv-memory-client --context riv-memory \
+  --role PROJECT_OWNER --enable-atlas-pairing
+```
+
+On a new project the first `memory apply` can time out while the runtime keeps
+provisioning in the background; re-run `memory status` every minute instead of
+`apply`. `--enable-atlas-pairing` is required for a PROJECT_OWNER service
+account; without it the create fails with "Atlas service account pairing is
+disabled for this project".
+
+The `agentengine auth login` callback listens on `127.0.0.1` of the machine
+running the CLI. From a remote dev box, pin the port and forward it from the
+machine your browser runs on, then open the printed URL there:
+
+```bash
+agentengine auth login --no-browser --callback-port 8765   # on the dev box
+ssh -N -L 8765:127.0.0.1:8765 <user>@<dev-box>             # on your laptop
 ```
 
 Then put the service-account credentials and project id in `terraform.tfvars`:
@@ -163,14 +193,14 @@ agentic_memory_project_id   = "<your-project-id>"
 # agentic_memory_base_url = "…"   # only for a self-hosted / non-prod backend
 ```
 
-The client id and secret are used twice. At **build time** they mint an access
-token so the image can install the `agent-engine-sdk-memory` SDK, which is served
-from the Atlas Agent Engine's private package registry
-(`https://agentengine.mongodb.com/api/v1/packages/python/simple`) rather than
-PyPI. At **run time** the agent repeats that exchange against
-`https://agentengine.mongodb.com/api/v1/oauth/token` and hands the resulting
-access token to the Memory SDK. Treat both as secrets and keep them out of
-version control.
+The client id and secret are used at **run time** only: the agent exchanges them
+at `https://agentengine.mongodb.com/api/v1/oauth/token` for an access token and
+hands it to the Memory SDK, which is installed from PyPI. Treat both as secrets
+and keep them out of version control.
+
+The Bedrock key expires after 30 days (`KEY_DAYS` overrides it), and extraction
+stops when it does. Rotate it by running the script again, then
+`agentengine secret sync --context riv-memory --project-scope`.
 
 An `engine` agent raises on its first turn if these are unset, so configure them
 before deploying one.
