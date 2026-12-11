@@ -463,6 +463,7 @@ agent/             one container image for every agent
   test_embedding_modes.py  self-check that seed and search agree on the index field
   test_pricing.py    self-check for the cost arithmetic
   test_tool_trace.py self-check that a tool call is traced with its arguments
+  test_filter_guard.py self-check that tool filters refuse $where/$expr and other non-comparison operators
 mcp/               official mongodb-mcp-server, packaged for AgentCore Runtime
 seed/              data + embeddings + Atlas index creation (replaces a Bedrock KB)
 ui/
