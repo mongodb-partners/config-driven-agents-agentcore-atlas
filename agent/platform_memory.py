@@ -56,9 +56,7 @@ except Exception as exc:  # noqa: BLE001 - surface at use, not at import
 # formatting, so this must comfortably exceed 500 to leave room for memories.
 _CONTEXT_MAX_TOKENS = int(os.environ.get("AGENTIC_MEMORY_MAX_TOKENS", "2048"))
 
-# Where the OAuth client_credentials exchange happens. The same endpoint the
-# image build uses to reach the private package registry — one platform, one
-# client, two uses.
+# Where the OAuth client_credentials exchange happens.
 _TOKEN_URL = "https://agentengine.mongodb.com/api/v1/oauth/token"
 
 # Re-mint this many seconds before the token actually expires, so a turn never
